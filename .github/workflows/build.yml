@@ -59,7 +59,9 @@ jobs:
 
   release:
     name: Release
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Auch wenn ein System fehlt (z. B. kein macOS-Runner frei): Release mit den vorhandenen Paketen anlegen.
+    # Ein später nachgeholter Build lädt seine Pakete über denselben Job ins bestehende Release hoch.
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/v') }}
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -69,11 +71,19 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Release anlegen
+      - name: Release anlegen oder ergänzen
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "$GITHUB_REF_NAME" dist/*
-          --repo "$GITHUB_REPOSITORY"
-          --title "Tellr Desktop ${GITHUB_REF_NAME#v}"
-          --generate-notes --latest
+        shell: bash
+        run: |
+          shopt -s nullglob
+          dateien=(dist/*)
+          [ ${#dateien[@]} -gt 0 ] || { echo "Keine Pakete gebaut" >&2; exit 1; }
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${dateien[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${dateien[@]}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Tellr Desktop ${GITHUB_REF_NAME#v}" \
+              --generate-notes --latest
+          fi
