@@ -7,6 +7,12 @@
   "description": "Tellr als Desktop-App – schlanke Hülle um die Tellr-Weboberfläche",
   "homepage": "https://github.com/Man-in-Black/tellr-desktop",
   "author": "Tellr",
+  "contributors": [
+    {
+      "name": "Sascha Jelinek",
+      "url": "https://github.com/Man-in-Black"
+    }
+  ],
   "main": "main.js",
   "desktopName": "tellr.desktop",
   "scripts": {

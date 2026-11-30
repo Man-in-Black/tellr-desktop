@@ -81,6 +81,10 @@ und schaltet dann Service Worker/Web Push ab, leitet mailto:-Links und Benachric
 weiter. Neue Funktionen der Schnittstelle immer optional halten – ältere App-Versionen laden stets die
 aktuelle Oberfläche.
 
+## Mitwirkende
+
+- **Sascha Jelinek** ([@Man-in-Black](https://github.com/Man-in-Black))
+
 ## Lizenz
 
 Tellr Desktop ist freie Software unter der **GNU Affero General Public License v3.0 oder neuer** (AGPL-3.0-or-later) – siehe [LICENSE](LICENSE), wie Tellr selbst.
