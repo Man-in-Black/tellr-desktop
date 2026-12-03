@@ -33,6 +33,7 @@
       "preload.js",
       "setup.html",
       "picker.html",
+      "sandbox-bar.html",
       "assets/*.png"
     ],
     "directories": {

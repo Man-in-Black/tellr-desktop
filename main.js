@@ -4,12 +4,13 @@
  *
  * - lädt die eingestellte Tellr-Adresse in einem eigenen Fenster (neue Funktionen kommen
  *   wie im Browser direkt vom Server, die Hülle muss dafür nicht neu gebaut werden)
- * - öffnet fremde Links über das Betriebssystem im Standardbrowser; Chromium-Browser
- *   (Vivaldi, Chrome, Edge …) nehmen dafür das zuletzt aktive Profil
+ * - öffnet fremde Links über das Betriebssystem im Standardbrowser (Chromium-Browser wie Vivaldi,
+ *   Chrome, Edge nehmen dafür das zuletzt aktive Profil), in einer abgeschotteten Sandbox oder fragt
+ *   nach – je nach Einstellung in Tellr bzw. Vorgabe des Administrators
  * - Symbol im Infobereich (Tray) mit Hinweis auf neue Nachrichten, läuft beim Schließen weiter
  * - kann als Programm für mailto:-Links dienen
  */
-const { app, BrowserWindow, Tray, Menu, Notification, shell, nativeImage, ipcMain, session, dialog, clipboard, desktopCapturer } = require('electron');
+const { app, BaseWindow, BrowserWindow, WebContentsView, Tray, Menu, Notification, shell, nativeImage, ipcMain, session, dialog, clipboard, desktopCapturer } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -19,6 +20,7 @@ const ICON = path.join(ASSETS, 'icon.png');
 const PRELOAD = path.join(__dirname, 'preload.js');
 const SETUP_PAGE = path.join(__dirname, 'setup.html');
 const PICKER_PAGE = path.join(__dirname, 'picker.html');
+const SANDBOX_BAR_PAGE = path.join(__dirname, 'sandbox-bar.html');
 /** Schemata, die an das Betriebssystem weitergereicht werden (alles andere wird ignoriert) */
 const EXTERNAL_SCHEMES = new Set(['http:', 'https:', 'mailto:', 'tel:']);
 
@@ -87,6 +89,229 @@ function openExternal(url) {
     /* keine gültige Adresse */
   }
 }
+
+const isWebUrl = (url) => {
+  try {
+    const p = new URL(url).protocol;
+    return p === 'http:' || p === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+/* ───────────── Fremde Links: Browser, Sandbox oder nachfragen ───────────── */
+
+const LINK_MODES = new Set(['ask', 'browser', 'sandbox']);
+/** Bis Tellr seine Einstellung schickt, gilt die zuletzt gemeldete (anfangs: Browser wie bisher) */
+const linkMode = () => (LINK_MODES.has(config.linkMode) ? config.linkMode : 'browser');
+const linkModeEnforced = () => config.linkModeEnforced === true;
+
+/** Fremden Link nach Einstellung öffnen; mailto:/tel: gehen immer ans System */
+function openLink(url, parent) {
+  if (!isWebUrl(url)) return openExternal(url);
+  const mode = linkMode();
+  if (mode === 'sandbox') return openSandbox(url);
+  if (mode === 'browser') return openExternal(url);
+  void askLink(url, parent);
+}
+
+let asking = false;
+async function askLink(url, parent) {
+  // Doppelklicks o. Ä. nicht mit mehreren Dialogen beantworten
+  if (asking) return;
+  asking = true;
+  try {
+    const w = parent && !parent.isDestroyed() ? parent : (win ?? undefined);
+    const shown = url.length > 300 ? `${url.slice(0, 300)} …` : url;
+    let host = '';
+    try {
+      host = new URL(url).host;
+    } catch {
+      /* geprüft in openLink */
+    }
+    const options = {
+      type: 'question',
+      title: 'Link öffnen',
+      message: `Link zu ${host} öffnen`,
+      detail: `${shown}\n\nDie Sandbox ist ein abgeschottetes Fenster ohne Cookies, Anmeldungen, Downloads und Berechtigungen; alles darin wird beim Schließen gelöscht.`,
+      buttons: ['In der Sandbox öffnen', 'Im Browser öffnen', 'Abbrechen'],
+      defaultId: 0,
+      cancelId: 2,
+      noLink: true,
+      ...(linkModeEnforced() ? {} : { checkboxLabel: 'Auswahl merken', checkboxChecked: false }),
+    };
+    const { response, checkboxChecked } = await (w ? dialog.showMessageBox(w, options) : dialog.showMessageBox(options));
+    if (response === 2) return;
+    const mode = response === 0 ? 'sandbox' : 'browser';
+    if (checkboxChecked && !linkModeEnforced()) {
+      saveConfig({ linkMode: mode });
+      // Tellr speichert die Wahl als Benutzereinstellung (Einstellungen → Allgemein)
+      if (win && isOwn(win.webContents.getURL())) win.webContents.send('tellr:link-mode', mode);
+    }
+    if (mode === 'sandbox') openSandbox(url);
+    else openExternal(url);
+  } finally {
+    asking = false;
+  }
+}
+
+/* ───────────── Sandbox ───────────── */
+
+/**
+ * Abgeschottetes Fenster für fremde Links: eigene Sitzung nur im Arbeitsspeicher (keine Cookies oder
+ * Anmeldungen aus Tellr oder anderen Sandbox-Fenstern, alles weg beim Schließen), keine Berechtigungen
+ * (Kamera, Standort, Benachrichtigungen …), keine Downloads, keine anderen Protokolle als http(s).
+ * Die Leiste oben (sandbox-bar.html) zeigt die echte Adresse und öffnet den Link auf Wunsch im Browser.
+ */
+const SANDBOX_BAR_HEIGHT = 46;
+/** Sitzungen der Sandbox-Fenster – web-contents-created überspringt deren Inhalte */
+const sandboxSessions = new WeakSet();
+/** webContents-ID der Leiste → Sandbox */
+const sandboxes = new Map();
+let sandboxSeq = 0;
+
+function openSandbox(url) {
+  if (!isWebUrl(url)) return;
+  // Ohne „persist:" lebt die Sitzung nur im Arbeitsspeicher; eigene Partition je Fenster
+  const ses = session.fromPartition(`tellr-sandbox-${++sandboxSeq}`, { cache: false });
+  sandboxSessions.add(ses);
+  ses.setPermissionRequestHandler((_wc, _permission, cb) => cb(false));
+  ses.setPermissionCheckHandler(() => false);
+  ses.setDevicePermissionHandler(() => false);
+  ses.setSpellCheckerEnabled(false);
+  ses.on('will-download', (e, item) => {
+    e.preventDefault();
+    sb.notice = `Download blockiert: ${item.getFilename() || 'Datei'} – zum Herunterladen im Browser öffnen.`;
+    sendState();
+  });
+
+  const w = new BaseWindow({
+    width: 1100,
+    height: 800,
+    minWidth: 520,
+    minHeight: 320,
+    show: false,
+    title: 'Sandbox – Tellr',
+    icon: ICON,
+    autoHideMenuBar: true,
+    backgroundColor: '#f4f5f7',
+  });
+  const bar = new WebContentsView({ webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } });
+  const view = new WebContentsView({
+    webPreferences: {
+      session: ses,
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webviewTag: false,
+      safeDialogs: true,
+      spellcheck: false,
+      navigateOnDragDrop: false,
+    },
+  });
+  w.contentView.addChildView(view);
+  w.contentView.addChildView(bar);
+  const contents = view.webContents;
+  const sb = { win: w, view, bar, notice: '' };
+  sandboxes.set(bar.webContents.id, sb);
+
+  const layout = () => {
+    if (w.isDestroyed()) return;
+    const { width, height } = w.getContentBounds();
+    bar.setBounds({ x: 0, y: 0, width, height: SANDBOX_BAR_HEIGHT });
+    view.setBounds({ x: 0, y: SANDBOX_BAR_HEIGHT, width, height: Math.max(0, height - SANDBOX_BAR_HEIGHT) });
+  };
+  w.on('resize', layout);
+  layout();
+
+  function sendState() {
+    if (w.isDestroyed() || contents.isDestroyed() || bar.webContents.isDestroyed()) return;
+    const current = contents.getURL() || url;
+    const title = contents.getTitle();
+    w.setTitle(`${title && title !== current ? title : 'Sandbox'} – Tellr-Sandbox`);
+    bar.webContents.send('sandbox:state', {
+      url: current,
+      secure: current.startsWith('https:'),
+      loading: contents.isLoading(),
+      canGoBack: contents.navigationHistory.canGoBack(),
+      canGoForward: contents.navigationHistory.canGoForward(),
+      notice: sb.notice,
+    });
+  }
+  for (const ev of ['did-navigate', 'did-navigate-in-page', 'page-title-updated', 'did-start-loading', 'did-stop-loading']) contents.on(ev, sendState);
+  contents.on('did-start-navigation', (d) => {
+    if (d.isMainFrame && !d.isSameDocument) sb.notice = '';
+  });
+  bar.webContents.on('did-finish-load', sendState);
+
+  // Popups (target=_blank, window.open) bleiben in diesem Fenster
+  contents.setWindowOpenHandler(({ url: next }) => {
+    if (isWebUrl(next)) void contents.loadURL(next);
+    else if (/^mailto:/i.test(next)) openMailto(next);
+    return { action: 'deny' };
+  });
+  // Nur http(s); mailto: an Tellr, alles andere (file:, Programm-Protokolle …) blockieren
+  const guard = (e) => {
+    if (isWebUrl(e.url)) return;
+    e.preventDefault();
+    if (/^mailto:/i.test(e.url)) openMailto(e.url);
+  };
+  contents.on('will-navigate', guard);
+  contents.on('will-redirect', guard);
+  contents.on('context-menu', (_ev, params) => contextMenu(contents, params, w));
+  // Alt+←/→ wie im Browser
+  contents.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown' || !input.alt || input.control || input.meta) return;
+    if (input.key === 'ArrowLeft' && contents.navigationHistory.canGoBack()) contents.navigationHistory.goBack();
+    else if (input.key === 'ArrowRight' && contents.navigationHistory.canGoForward()) contents.navigationHistory.goForward();
+    else return;
+    e.preventDefault();
+  });
+
+  w.on('closed', () => {
+    sandboxes.delete(bar.webContents.id);
+    if (!contents.isDestroyed()) contents.close();
+    if (!bar.webContents.isDestroyed()) bar.webContents.close();
+    void ses.clearStorageData().catch(() => undefined);
+    void ses.clearCache().catch(() => undefined);
+  });
+
+  void bar.webContents.loadFile(SANDBOX_BAR_PAGE);
+  void contents.loadURL(url);
+  w.show();
+}
+
+ipcMain.on('sandbox:action', (e, action) => {
+  const sb = sandboxes.get(e.sender.id);
+  if (!sb || sb.win.isDestroyed()) return;
+  const contents = sb.view.webContents;
+  const url = contents.getURL();
+  switch (action) {
+    case 'back':
+      if (contents.navigationHistory.canGoBack()) contents.navigationHistory.goBack();
+      break;
+    case 'forward':
+      if (contents.navigationHistory.canGoForward()) contents.navigationHistory.goForward();
+      break;
+    case 'reload':
+      contents.reload();
+      break;
+    case 'stop':
+      contents.stop();
+      break;
+    case 'copy':
+      if (isWebUrl(url)) clipboard.writeText(url);
+      break;
+    case 'browser':
+      // In den normalen Browser übergeben und die Sandbox schließen
+      if (isWebUrl(url)) openExternal(url);
+      sb.win.close();
+      break;
+    case 'close':
+      sb.win.close();
+      break;
+  }
+});
 
 /* ───────────── mailto: ───────────── */
 
@@ -413,7 +638,7 @@ function createAppMenu() {
 
 /* ───────────── Links, Popups, Kontextmenü ───────────── */
 
-function contextMenu(contents, p) {
+function contextMenu(contents, p, window) {
   const items = [];
   const sep = { type: 'separator' };
   if (p.misspelledWord) {
@@ -422,7 +647,12 @@ function contextMenu(contents, p) {
     items.push({ label: 'Zum Wörterbuch hinzufügen', click: () => contents.session.addWordToSpellCheckerDictionary(p.misspelledWord) }, sep);
   }
   if (p.linkURL && !/^javascript:/i.test(p.linkURL)) {
-    if (/^https?:/i.test(p.linkURL) && !isOwn(p.linkURL)) items.push({ label: 'Link im Browser öffnen', click: () => openExternal(p.linkURL) });
+    if (/^https?:/i.test(p.linkURL) && !isOwn(p.linkURL)) {
+      items.push(
+        { label: 'Link im Browser öffnen', click: () => openExternal(p.linkURL) },
+        { label: 'Link in der Sandbox öffnen', click: () => openSandbox(p.linkURL) },
+      );
+    }
     const mail = /^mailto:([^?]*)/i.exec(p.linkURL);
     items.push(
       mail
@@ -450,12 +680,15 @@ function contextMenu(contents, p) {
   // Trenner am Anfang/Ende und doppelte entfernen
   const clean = items.filter((it, i, all) => it !== sep || (i > 0 && i < all.length - 1 && all[i + 1] !== sep));
   if (!clean.length) return;
-  Menu.buildFromTemplate(clean).popup({ window: BrowserWindow.fromWebContents(contents) ?? undefined });
+  Menu.buildFromTemplate(clean).popup({ window: window ?? BrowserWindow.fromWebContents(contents) ?? undefined });
 }
 
 app.on('web-contents-created', (_e, contents) => {
+  // Sandbox-Fenster regeln Links und Navigation selbst (openSandbox)
+  if (sandboxSessions.has(contents.session)) return;
+
   // window.open / target=_blank: Tellr-eigene Seiten (Verfassen, Nachricht, Drucken) als App-Fenster,
-  // alles andere im Standardbrowser des Systems
+  // alles andere je nach Einstellung im Browser, in der Sandbox oder mit Nachfrage
   contents.setWindowOpenHandler(({ url }) => {
     if (url === '' || url === 'about:blank' || isOwn(url)) {
       return {
@@ -463,7 +696,7 @@ app.on('web-contents-created', (_e, contents) => {
         overrideBrowserWindowOptions: { icon: ICON, autoHideMenuBar: true, backgroundColor: '#f4f5f7', webPreferences: webPreferences() },
       };
     }
-    openExternal(url);
+    openLink(url, BrowserWindow.fromWebContents(contents));
     return { action: 'deny' };
   });
 
@@ -479,7 +712,8 @@ app.on('web-contents-created', (_e, contents) => {
     const current = contents.getURL();
     if (isOwn(current) || isSetupPage(current)) {
       e.preventDefault();
-      openExternal(url);
+      if (isSetupPage(current)) openExternal(url);
+      else openLink(url, BrowserWindow.fromWebContents(contents));
     }
   });
 
@@ -621,6 +855,13 @@ ipcMain.on('tellr:notify', (e, n) => {
   });
   notification.on('close', forget);
   notification.show();
+});
+
+/** Einstellung „Links öffnen“ aus Tellr (Benutzer bzw. Vorgabe des Administrators) */
+ipcMain.on('tellr:link-mode', (e, mode, enforced) => {
+  if (!fromOwn(e) || !LINK_MODES.has(mode)) return;
+  const patch = { linkMode: mode, linkModeEnforced: enforced === true };
+  if (patch.linkMode !== config.linkMode || patch.linkModeEnforced !== config.linkModeEnforced) saveConfig(patch);
 });
 
 ipcMain.handle('tellr:mail-default:get', (e) => fromOwn(e) && isDefaultMailClient());

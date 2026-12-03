@@ -9,6 +9,13 @@ Tellr-Weboberfläche für **Linux, Windows und macOS**.
 - **Links im Standardbrowser:** Links auf andere Seiten gehen über das Betriebssystem an den Standardbrowser.
   Chromium-Browser (Vivaldi, Chrome, Edge, Brave …) öffnen sie im **zuletzt aktiven Profil** – anders als
   eine installierte PWA, die Links immer in ihrem eigenen Profil öffnet. Firefox nimmt sein Standardprofil.
+- **Sandbox für fremde Links:** Je nach Einstellung in Tellr (Einstellungen → Allgemein → „Links öffnen“,
+  Standard und Sperre durch den Administrator unter Admin → Richtlinien) öffnen Links im Browser, in einer
+  **Sandbox** oder die App fragt jedes Mal nach. Die Sandbox ist ein eigenes Fenster mit flüchtiger Sitzung
+  nur im Arbeitsspeicher – ohne Cookies und Anmeldungen aus Tellr, ohne Downloads und ohne Berechtigungen
+  (Kamera, Standort, Benachrichtigungen …); beim Schließen wird alles gelöscht. Die Leiste oben zeigt die
+  echte Adresse und öffnet die Seite mit „Im Browser öffnen“ jederzeit im normalen Browser. Im Kontextmenü
+  eines Links stehen immer beide Wege.
 - **mailto:-Links** aus anderen Programmen öffnen eine neue Nachricht in Tellr
 - **Benachrichtigungen des Systems** für neue Mails, Chats und Termine, solange die App läuft – ein Klick öffnet die passende Stelle in Tellr
 - Rechtschreibprüfung (Deutsch/Englisch) und Kontextmenü mit Kopieren/Einfügen
@@ -71,7 +78,8 @@ Die GitHub-Actions bauen alle drei Systeme bei jedem Push; ein Tag `vX.Y.Z` erze
 
 | Datei | Inhalt |
 | --- | --- |
-| `main.js` | Fenster, Tray, Link-Weiterleitung, mailto:, Autostart, Kontextmenü |
+| `main.js` | Fenster, Tray, Link-Weiterleitung und Sandbox, mailto:, Autostart, Kontextmenü |
+| `sandbox-bar.html` | Leiste der Sandbox-Fenster (Adresse, Zurück/Vor, „Im Browser öffnen“) |
 | `preload.js` | Schnittstelle `window.tellrDesktop` für die Tellr-Oberfläche |
 | `setup.html` | Eingabe der Server-Adresse (erster Start, nicht erreichbar, „Server-Adresse ändern") |
 | `assets/installer.nsh` | Windows-Installer: Anmeldung als E-Mail-Programm |

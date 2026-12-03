@@ -30,6 +30,7 @@ function channel(name) {
 }
 const onMailto = channel('tellr:mailto');
 const onNavigate = channel('tellr:navigate');
+const onLinkModeChosen = channel('tellr:link-mode');
 
 contextBridge.exposeInMainWorld('tellrDesktop', {
   version: versionArg ? versionArg.split('=')[1] : '',
@@ -53,11 +54,26 @@ contextBridge.exposeInMainWorld('tellrDesktop', {
   onNavigate,
   isDefaultMailClient: () => ipcRenderer.invoke('tellr:mail-default:get'),
   setDefaultMailClient: () => ipcRenderer.invoke('tellr:mail-default:set'),
+  /** Wie fremde Links geöffnet werden: 'ask' | 'browser' | 'sandbox'; enforced = Vorgabe des Administrators */
+  setLinkMode: (mode, opts) => ipcRenderer.send('tellr:link-mode', String(mode ?? ''), !!(opts && opts.enforced)),
+  /** „Auswahl merken" im Nachfragedialog: Tellr speichert die Wahl als Benutzereinstellung */
+  onLinkModeChosen,
 });
 
 if (location.protocol === 'file:' && location.pathname.endsWith('/setup.html')) {
   contextBridge.exposeInMainWorld('tellrSetup', {
     save: (url) => ipcRenderer.invoke('setup:save', String(url)),
+  });
+}
+
+// Leiste der Sandbox-Fenster (sandbox-bar.html)
+if (location.protocol === 'file:' && location.pathname.endsWith('/sandbox-bar.html')) {
+  contextBridge.exposeInMainWorld('tellrSandbox', {
+    onState: (cb) => {
+      if (typeof cb !== 'function') return;
+      ipcRenderer.on('sandbox:state', (_e, state) => cb(state));
+    },
+    action: (name) => ipcRenderer.send('sandbox:action', String(name ?? '')),
   });
 }
 

@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <title>Sandbox</title>
+    <style>
+      :root {
+        --bg: #f4f5f7;
+        --card: #ffffff;
+        --text: #111827;
+        --muted: #6b7280;
+        --border: #d1d5db;
+        --hover: #e5e7eb;
+        --primary: #2563eb;
+        --primary-text: #ffffff;
+        --sandbox: #7c3aed;
+        --sandbox-soft: #ede9fe;
+        --warn: #b45309;
+        --warn-soft: #fef3c7;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f1115;
+          --card: #181b21;
+          --text: #e5e7eb;
+          --muted: #9ca3af;
+          --border: #374151;
+          --hover: #262a33;
+          --primary: #3b82f6;
+          --sandbox: #a78bfa;
+          --sandbox-soft: #2e1f52;
+          --warn: #fbbf24;
+          --warn-soft: #3b2a07;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 8px;
+        background: var(--bg);
+        border-bottom: 1px solid var(--border);
+        color: var(--text);
+        font: 13px/1.2 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        user-select: none;
+        overflow: hidden;
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 30px;
+        min-width: 30px;
+        padding: 0 7px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      button:hover:not(:disabled) { background: var(--hover); }
+      button:disabled { color: var(--muted); opacity: 0.5; cursor: default; }
+      button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+      button.primary { background: var(--primary); color: var(--primary-text); padding: 0 12px; font-weight: 600; }
+      button.primary:hover { background: var(--primary); filter: brightness(1.08); }
+      svg { width: 16px; height: 16px; flex: none; }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 26px;
+        padding: 0 9px;
+        border-radius: 999px;
+        background: var(--sandbox-soft);
+        color: var(--sandbox);
+        font-weight: 600;
+        flex: none;
+        cursor: help;
+      }
+      .address {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 30px;
+        padding: 0 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--card);
+        user-select: text;
+      }
+      .address .url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+      .address .url b { color: var(--text); font-weight: 600; }
+      .address .insecure { color: var(--warn); font-weight: 600; flex: none; }
+      .notice {
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 34%;
+        padding: 5px 9px;
+        border-radius: 8px;
+        background: var(--warn-soft);
+        color: var(--warn);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .notice[hidden] { display: none; }
+      @media (max-width: 760px) {
+        .badge .label, button.primary .label { display: none; }
+        .notice { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <button id="back" title="Zurück (Alt+←)" aria-label="Zurück" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+    </button>
+    <button id="forward" title="Vor (Alt+→)" aria-label="Vor" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6" /></svg>
+    </button>
+    <button id="reload" title="Neu laden" aria-label="Neu laden">
+      <svg id="reload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg>
+      <svg id="stop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M18 6L6 18M6 6l12 12" /></svg>
+    </button>
+
+    <span
+      class="badge"
+      title="Abgeschottetes Fenster: eigene Sitzung ohne Cookies und Anmeldungen aus Tellr oder Ihrem Browser, keine Downloads, kein Zugriff auf Kamera, Mikrofon, Standort oder Benachrichtigungen. Alles darin wird beim Schließen gelöscht."
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+      <span class="label">Sandbox</span>
+    </span>
+
+    <div class="address" title="">
+      <span class="insecure" id="insecure" hidden>Nicht sicher</span>
+      <span class="url" id="url"></span>
+    </div>
+
+    <span class="notice" id="notice" hidden></span>
+
+    <button id="copy" title="Adresse kopieren" aria-label="Adresse kopieren">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+    </button>
+    <button id="browser" class="primary" title="Diese Seite im Standardbrowser des Systems öffnen und die Sandbox schließen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><path d="M15 3h6v6" /><path d="M10 14L21 3" /></svg>
+      <span class="label">Im Browser öffnen</span>
+    </button>
+
+    <script>
+      const sandbox = window.tellrSandbox;
+      const $ = (id) => document.getElementById(id);
+      let loading = false;
+
+      for (const id of ['back', 'forward', 'copy', 'browser']) $(id).addEventListener('click', () => sandbox.action(id));
+      $('reload').addEventListener('click', () => sandbox.action(loading ? 'stop' : 'reload'));
+      $('copy').addEventListener('click', () => {
+        $('copy').title = 'Kopiert';
+        setTimeout(() => ($('copy').title = 'Adresse kopieren'), 1500);
+      });
+
+      // Adresse mit hervorgehobenem Host – Absender von Phishing-Links fälschen gern ähnliche Namen
+      function renderUrl(raw) {
+        const el = $('url');
+        el.textContent = '';
+        let u;
+        try {
+          u = new URL(raw);
+        } catch {
+          el.textContent = raw || '';
+          return;
+        }
+        const host = document.createElement('b');
+        host.textContent = u.host;
+        el.append(`${u.protocol}//`, host, `${u.pathname === '/' && !u.search && !u.hash ? '' : u.pathname}${u.search}${u.hash}`);
+        el.parentElement.title = raw;
+      }
+
+      sandbox.onState((s) => {
+        if (!s || typeof s !== 'object') return;
+        loading = !!s.loading;
+        $('back').disabled = !s.canGoBack;
+        $('forward').disabled = !s.canGoForward;
+        $('reload-icon').hidden = loading;
+        $('stop-icon').hidden = !loading;
+        $('reload').title = loading ? 'Laden abbrechen' : 'Neu laden';
+        $('insecure').hidden = !s.url || !!s.secure;
+        renderUrl(String(s.url || ''));
+        const notice = String(s.notice || '');
+        $('notice').hidden = !notice;
+        $('notice').textContent = notice;
+        $('notice').title = notice;
+      });
+    </script>
+  </body>
+</html>
