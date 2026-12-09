@@ -1,7 +1,7 @@
 {
   "name": "tellr-desktop",
   "productName": "Tellr",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "description": "Tellr als Desktop-App – schlanke Hülle um die Tellr-Weboberfläche",
