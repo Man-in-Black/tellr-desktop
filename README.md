@@ -14,8 +14,9 @@ Tellr-Weboberfläche für **Linux, Windows und macOS**.
   **Sandbox** oder die App fragt jedes Mal nach. Die Sandbox ist ein eigenes Fenster mit flüchtiger Sitzung
   nur im Arbeitsspeicher – ohne Cookies und Anmeldungen aus Tellr, ohne Downloads und ohne Berechtigungen
   (Kamera, Standort, Benachrichtigungen …); beim Schließen wird alles gelöscht. Die Leiste oben zeigt die
-  echte Adresse und öffnet die Seite mit „Im Browser öffnen“ jederzeit im normalen Browser. Im Kontextmenü
-  eines Links stehen immer beide Wege.
+  echte Adresse und öffnet die Seite mit „Im Browser öffnen“ jederzeit im normalen Browser. Per Rechtsklick
+  auf einen Link stehen immer beide Wege zur Wahl, der eingestellte Standard ist markiert – ab Tellr 1.18.0
+  auch in Tellrs eigenen Menüs (Chat-Nachrichten, Notizen, Aufgaben …).
 - **mailto:-Links** aus anderen Programmen öffnen eine neue Nachricht in Tellr
 - **Benachrichtigungen des Systems** für neue Mails, Chats und Termine, solange die App läuft – ein Klick öffnet die passende Stelle in Tellr
 - Rechtschreibprüfung (Deutsch/Englisch) und Kontextmenü mit Kopieren/Einfügen

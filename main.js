@@ -648,9 +648,11 @@ function contextMenu(contents, p, window) {
   }
   if (p.linkURL && !/^javascript:/i.test(p.linkURL)) {
     if (/^https?:/i.test(p.linkURL) && !isOwn(p.linkURL)) {
+      // Die Sandbox-Fenster selbst haben keinen Standard (dort ist alles schon Sandbox)
+      const std = (mode) => (!window && linkMode() === mode ? ' (Standard)' : '');
       items.push(
-        { label: 'Link im Browser öffnen', click: () => openExternal(p.linkURL) },
-        { label: 'Link in der Sandbox öffnen', click: () => openSandbox(p.linkURL) },
+        { label: `Link in der Sandbox öffnen${std('sandbox')}`, click: () => openSandbox(p.linkURL) },
+        { label: `Link im Browser öffnen${std('browser')}`, click: () => openExternal(p.linkURL) },
       );
     }
     const mail = /^mailto:([^?]*)/i.exec(p.linkURL);
@@ -862,6 +864,14 @@ ipcMain.on('tellr:link-mode', (e, mode, enforced) => {
   if (!fromOwn(e) || !LINK_MODES.has(mode)) return;
   const patch = { linkMode: mode, linkModeEnforced: enforced === true };
   if (patch.linkMode !== config.linkMode || patch.linkModeEnforced !== config.linkModeEnforced) saveConfig(patch);
+});
+
+/** Rechtsklick-Menü in Tellr: Link gezielt in der Sandbox, im Browser oder nach Einstellung öffnen */
+ipcMain.on('tellr:open-link', (e, url, how) => {
+  if (!fromOwn(e) || !isWebUrl(url) || isOwn(url)) return;
+  if (how === 'sandbox') openSandbox(url);
+  else if (how === 'browser') openExternal(url);
+  else openLink(url, BrowserWindow.fromWebContents(e.sender));
 });
 
 ipcMain.handle('tellr:mail-default:get', (e) => fromOwn(e) && isDefaultMailClient());

@@ -56,6 +56,8 @@ contextBridge.exposeInMainWorld('tellrDesktop', {
   setDefaultMailClient: () => ipcRenderer.invoke('tellr:mail-default:set'),
   /** Wie fremde Links geöffnet werden: 'ask' | 'browser' | 'sandbox'; enforced = Vorgabe des Administrators */
   setLinkMode: (mode, opts) => ipcRenderer.send('tellr:link-mode', String(mode ?? ''), !!(opts && opts.enforced)),
+  /** Link gezielt öffnen (Rechtsklick-Menü in Tellr): how = 'sandbox' | 'browser' | 'default' (= nach Einstellung) */
+  openLink: (url, how) => ipcRenderer.send('tellr:open-link', String(url ?? ''), String(how ?? 'default')),
   /** „Auswahl merken" im Nachfragedialog: Tellr speichert die Wahl als Benutzereinstellung */
   onLinkModeChosen,
 });
