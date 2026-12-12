@@ -21,8 +21,11 @@ const PRELOAD = path.join(__dirname, 'preload.js');
 const SETUP_PAGE = path.join(__dirname, 'setup.html');
 const PICKER_PAGE = path.join(__dirname, 'picker.html');
 const SANDBOX_BAR_PAGE = path.join(__dirname, 'sandbox-bar.html');
-/** Schemata, die an das Betriebssystem weitergereicht werden (alles andere wird ignoriert) */
-const EXTERNAL_SCHEMES = new Set(['http:', 'https:', 'mailto:', 'tel:']);
+/**
+ * Schemata, die an das Betriebssystem weitergereicht werden (alles andere wird ignoriert); anydesk: startet die
+ * Fernwartung aus Tellr (Firmenseite, Anrufkarte) – Mails können solche Links nicht enthalten (Tellr entfernt sie)
+ */
+const EXTERNAL_SCHEMES = new Set(['http:', 'https:', 'mailto:', 'tel:', 'anydesk:']);
 
 /* ───────────── Einstellungen ───────────── */
 
@@ -106,7 +109,7 @@ const LINK_MODES = new Set(['ask', 'browser', 'sandbox']);
 const linkMode = () => (LINK_MODES.has(config.linkMode) ? config.linkMode : 'browser');
 const linkModeEnforced = () => config.linkModeEnforced === true;
 
-/** Fremden Link nach Einstellung öffnen; mailto:/tel: gehen immer ans System */
+/** Fremden Link nach Einstellung öffnen; mailto:/tel:/anydesk: gehen immer ans System */
 function openLink(url, parent) {
   if (!isWebUrl(url)) return openExternal(url);
   const mode = linkMode();
