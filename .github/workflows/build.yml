@@ -42,7 +42,8 @@ jobs:
       - name: koffi für beide Architekturen
         shell: bash
         run: |
-          v=$(node -p "require('koffi/package.json').version")
+          # koffi gibt package.json nicht über "exports" frei – Datei direkt lesen
+          v=$(node -p "JSON.parse(require('fs').readFileSync('node_modules/koffi/package.json', 'utf8')).version")
           case "${{ matrix.target }}" in
             linux) os=linux ;;
             win) os=win32 ;;
