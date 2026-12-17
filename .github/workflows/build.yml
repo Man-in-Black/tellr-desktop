@@ -37,6 +37,20 @@ jobs:
 
       - run: npm install --no-audit --no-fund
 
+      # koffi (Fernsteuerung) bringt seine Systembibliothek als Paket je System und Architektur mit; npm holt nur
+      # das des Runners – die zweite Architektur (x64/arm64) für das jeweilige System hier dazuholen
+      - name: koffi für beide Architekturen
+        shell: bash
+        run: |
+          v=$(node -p "require('koffi/package.json').version")
+          case "${{ matrix.target }}" in
+            linux) os=linux ;;
+            win) os=win32 ;;
+            mac) os=darwin ;;
+          esac
+          npm install --no-save --no-audit --no-fund --force "@koromix/koffi-$os-x64@$v" "@koromix/koffi-$os-arm64@$v"
+          ls node_modules/@koromix
+
       - name: Version aus dem Tag übernehmen
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash

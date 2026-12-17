@@ -14,6 +14,7 @@ const { app, BaseWindow, BrowserWindow, WebContentsView, Tray, Menu, Notificatio
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
+const remoteControl = require('./remote-control');
 
 const ASSETS = path.join(__dirname, 'assets');
 const ICON = path.join(ASSETS, 'icon.png');
@@ -748,7 +749,11 @@ async function pickDisplaySource(request, callback) {
   };
   const deny = () => answer(null);
   // Ton des Systems mitschicken geht nur unter Windows
-  const grant = (source) => answer({ video: source, ...(request.audioRequested && process.platform === 'win32' ? { audio: 'loopback' } : {}) });
+  const grant = (source) => {
+    // Für die Fernsteuerung: welcher Monitor geteilt wird
+    remoteControl.noteShare(source);
+    answer({ video: source, ...(request.audioRequested && process.platform === 'win32' ? { audio: 'loopback' } : {}) });
+  };
 
   if (!request.videoRequested || !isOwn(request.securityOrigin || request.frame?.url || '')) return deny();
   if (picker) {
@@ -914,6 +919,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('before-quit', () => {
     quitting = true;
+    remoteControl.stop('quit');
   });
 
   app.on('activate', () => showWindow());
@@ -943,6 +949,8 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setDisplayMediaRequestHandler((request, callback) => void pickDisplaySource(request, callback), {
       useSystemPicker: true,
     });
+
+    remoteControl.setup({ fromOwn, preload: PRELOAD, icon: ICON });
 
     createAppMenu();
     createTray();

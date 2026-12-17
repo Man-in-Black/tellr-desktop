@@ -34,8 +34,15 @@
       "setup.html",
       "picker.html",
       "sandbox-bar.html",
+      "control-bar.html",
+      "remote-control.js",
+      "remote-input.js",
       "assets/*.png"
     ],
+    "asarUnpack": [
+      "node_modules/@koromix/**"
+    ],
+    "npmRebuild": false,
     "directories": {
       "output": "dist",
       "buildResources": "assets"
@@ -123,5 +130,8 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/Man-in-Black/tellr-desktop.git"
+  },
+  "dependencies": {
+    "koffi": "3.3.8"
   }
 }

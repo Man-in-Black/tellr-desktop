@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <title>Tellr – Fernsteuerung</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 8px 0 14px;
+        background: #b91c1c;
+        color: #ffffff;
+        font: 600 13px/1.2 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        user-select: none;
+        overflow: hidden;
+        /* Leiste verschieben (Ziehen am Text) */
+        -webkit-app-region: drag;
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        flex: none;
+        border-radius: 50%;
+        background: #ffffff;
+        animation: pulse 1.4s ease-in-out infinite;
+      }
+      @keyframes pulse { 50% { opacity: 0.35; } }
+      #text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      button {
+        -webkit-app-region: no-drag;
+        flex: none;
+        height: 30px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 15px;
+        background: #ffffff;
+        color: #b91c1c;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover { background: #fee2e2; }
+    </style>
+  </head>
+  <body>
+    <span class="dot" aria-hidden="true"></span>
+    <span id="text"></span>
+    <button type="button" id="stop">Beenden</button>
+    <script>
+      const name = new URLSearchParams(location.search).get('name') || 'Jemand';
+      const text = document.getElementById('text');
+      text.textContent = `${name} steuert diesen Bildschirm`;
+      text.title = text.textContent;
+      document.getElementById('stop').addEventListener('click', () => window.tellrControlBar?.stop());
+    </script>
+  </body>
+</html>

@@ -22,6 +22,9 @@ Tellr-Weboberfläche für **Linux, Windows und macOS**.
 - Rechtschreibprüfung (Deutsch/Englisch) und Kontextmenü mit Kopieren/Einfügen
 - **Anrufe im Team-Chat** mit Mikrofon, Kamera und **Bildschirmfreigabe** (Auswahl von Bildschirm oder Fenster;
   macOS ab 15 und Linux mit Wayland zeigen die Auswahl des Systems)
+- **Fernsteuerung im Anruf** (ab 1.4.0, Tellr ab 1.30.0): Teilst du einen ganzen Bildschirm, kann eine andere Person
+  im Anruf die Steuerung anfragen. Erst nach deinem „Erlauben“ in Tellr übernimmt sie Maus und Tastatur; solange
+  zeigt die App oben auf dem Bildschirm eine rote Leiste „… steuert diesen Bildschirm – Beenden“
 
 Die App lädt die Oberfläche direkt von deinem Tellr-Server. **Neue Tellr-Funktionen brauchen kein
 App-Update** – sie sind nach dem nächsten Neuladen da. Aktualisieren muss man die App nur für neue
@@ -48,6 +51,13 @@ xattr -dr com.apple.quarantine /Applications/Tellr.app
 
 Für die **Bildschirmfreigabe** fragt macOS beim ersten Mal nach der Berechtigung *Bildschirm- und
 Systemaudioaufnahme*. Nach dem Erlauben Tellr einmal beenden und neu starten.
+
+**Fernsteuerung:** Unter macOS braucht Tellr die Berechtigung *Bedienungshilfen* (Systemeinstellungen →
+Datenschutz & Sicherheit → Bedienungshilfen); die App fragt beim ersten Erlauben danach. Weil die App nur ad-hoc
+signiert ist, kann macOS die Berechtigung nach einem Update vergessen – dann Tellr dort einmal entfernen und neu
+hinzufügen. Unter Linux mit **Wayland** fragt das System beim Erlauben selbst nach, welcher Bildschirm gesteuert
+werden darf (Portal *RemoteDesktop*, z. B. GNOME und KDE); unter **X11** braucht es `libxtst6`. Unter Windows
+erreichen Eingaben keine Fenster, die mit Administratorrechten laufen, und keine Abfragen der Benutzerkontensteuerung.
 
 **Symbol im Infobereich unter GNOME:** GNOME zeigt Tray-Symbole nur mit der Erweiterung
 „AppIndicator and KStatusNotifierItem Support" (bei Ubuntu vorinstalliert). Ohne sie bringt ein erneuter
@@ -81,6 +91,9 @@ Die GitHub-Actions bauen alle drei Systeme bei jedem Push; ein Tag `vX.Y.Z` erze
 | --- | --- |
 | `main.js` | Fenster, Tray, Link-Weiterleitung und Sandbox, mailto:, Autostart, Kontextmenü |
 | `sandbox-bar.html` | Leiste der Sandbox-Fenster (Adresse, Zurück/Vor, „Im Browser öffnen“) |
+| `remote-control.js` | Fernsteuerung: Start/Ende, Zuordnung zum geteilten Monitor, Prüfung der Eingaben |
+| `remote-input.js` | Eingaben ins System über [koffi](https://koffi.dev) (Windows user32, macOS CoreGraphics, XTest, Wayland-Portal per D-Bus) |
+| `control-bar.html` | Rote Leiste während der Fernsteuerung mit „Beenden“ |
 | `preload.js` | Schnittstelle `window.tellrDesktop` für die Tellr-Oberfläche |
 | `setup.html` | Eingabe der Server-Adresse (erster Start, nicht erreichbar, „Server-Adresse ändern") |
 | `assets/installer.nsh` | Windows-Installer: Anmeldung als E-Mail-Programm |

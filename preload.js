@@ -32,6 +32,19 @@ const onMailto = channel('tellr:mailto');
 const onNavigate = channel('tellr:navigate');
 const onLinkModeChosen = channel('tellr:link-mode');
 
+// Fernsteuerung beendet (Leiste, System, Fehler) – mehrere Empfänger, jeweils mit Abmeldung
+const remoteStopped = new Set();
+ipcRenderer.on('tellr:remote-stopped', (_e, reason) => {
+  for (const cb of remoteStopped) {
+    try {
+      cb(String(reason));
+    } catch {
+      /* Fehler der Seite nicht in die Brücke tragen */
+    }
+  }
+});
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+
 contextBridge.exposeInMainWorld('tellrDesktop', {
   version: versionArg ? versionArg.split('=')[1] : '',
   platform: process.platform,
@@ -60,6 +73,28 @@ contextBridge.exposeInMainWorld('tellrDesktop', {
   openLink: (url, how) => ipcRenderer.send('tellr:open-link', String(url ?? ''), String(how ?? 'default')),
   /** „Auswahl merken" im Nachfragedialog: Tellr speichert die Wahl als Benutzereinstellung */
   onLinkModeChosen,
+  /** Fernsteuerung des geteilten Bildschirms durch eine andere Person im Anruf (remote-control.js) */
+  remoteControl: {
+    start: (o) =>
+      ipcRenderer.invoke('remote:start', {
+        controller: String(o?.controller ?? ''),
+        name: String(o?.name ?? ''),
+        surface: {
+          displaySurface: String(o?.surface?.displaySurface ?? ''),
+          width: num(o?.surface?.width),
+          height: num(o?.surface?.height),
+        },
+      }),
+    input: (e) => {
+      if (e && typeof e === 'object') ipcRenderer.send('remote:input', { t: e.t, x: e.x, y: e.y, b: e.b, d: e.d, n: e.n, dx: e.dx, dy: e.dy, c: e.c });
+    },
+    stop: () => ipcRenderer.send('remote:stop'),
+    onStopped: (cb) => {
+      if (typeof cb !== 'function') return () => undefined;
+      remoteStopped.add(cb);
+      return () => void remoteStopped.delete(cb);
+    },
+  },
 });
 
 if (location.protocol === 'file:' && location.pathname.endsWith('/setup.html')) {
@@ -76,6 +111,13 @@ if (location.protocol === 'file:' && location.pathname.endsWith('/sandbox-bar.ht
       ipcRenderer.on('sandbox:state', (_e, state) => cb(state));
     },
     action: (name) => ipcRenderer.send('sandbox:action', String(name ?? '')),
+  });
+}
+
+// Leiste der Fernsteuerung (control-bar.html)
+if (location.protocol === 'file:' && location.pathname.endsWith('/control-bar.html')) {
+  contextBridge.exposeInMainWorld('tellrControlBar', {
+    stop: () => ipcRenderer.send('remote-bar:stop'),
   });
 }
 
